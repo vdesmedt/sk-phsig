@@ -1,0 +1,707 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PhSig — Philips Signage Control</title>
+<style>
+:root {
+  --bg:       #111827;
+  --surface:  #1f2937;
+  --surface2: #374151;
+  --border:   #374151;
+  --accent:   #3b82f6;
+  --accent-h: #2563eb;
+  --ok:       #22c55e;
+  --err:      #ef4444;
+  --warn:     #f59e0b;
+  --text:     #f9fafb;
+  --dim:      #9ca3af;
+  --radius:   6px;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);color:var(--text);font-family:'Segoe UI',system-ui,sans-serif;font-size:14px;min-height:100vh}
+
+/* ── Layout ── */
+header{background:var(--surface);border-bottom:1px solid var(--border);padding:12px 24px;display:flex;align-items:center;gap:14px}
+header h1{font-size:1.1rem;font-weight:700;color:var(--accent);letter-spacing:.02em}
+header p{color:var(--dim);font-size:.82rem}
+nav{background:var(--surface);border-bottom:2px solid var(--border);display:flex}
+nav button{background:none;border:none;border-bottom:2px solid transparent;margin-bottom:-2px;color:var(--dim);padding:11px 18px;cursor:pointer;font-size:.85rem;font-family:inherit;transition:color .15s,border-color .15s}
+nav button:hover{color:var(--text)}
+nav button.active{color:var(--accent);border-bottom-color:var(--accent)}
+main{padding:24px;max-width:1080px;margin:0 auto}
+.tab{display:none}.tab.active{display:block}
+
+/* ── Cards ── */
+.card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:18px;margin-bottom:14px}
+.card-header{display:flex;justify-content:space-between;align-items:center;margin-bottom:14px}
+.card-header h3{font-size:.95rem;font-weight:600}
+.section-header{display:flex;justify-content:space-between;align-items:center;margin-bottom:16px}
+.section-header h2{font-size:1rem;font-weight:600}
+
+/* ── Buttons ── */
+.btn{display:inline-flex;align-items:center;gap:6px;padding:7px 15px;border-radius:var(--radius);border:none;cursor:pointer;font-size:.84rem;font-family:inherit;font-weight:500;transition:filter .15s}
+.btn:hover:not(:disabled){filter:brightness(1.15)}
+.btn:disabled{opacity:.4;cursor:default}
+.btn-primary{background:var(--accent);color:#fff}
+.btn-secondary{background:var(--surface2);color:var(--text)}
+.btn-success{background:#166534;color:#dcfce7}
+.btn-danger{background:#7f1d1d;color:#fecaca}
+.btn-sm{padding:4px 10px;font-size:.78rem}
+
+/* ── Forms ── */
+.form-row{display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap;margin-bottom:14px}
+.form-group{display:flex;flex-direction:column;gap:4px}
+.form-group label{font-size:.78rem;color:var(--dim);font-weight:500}
+input[type=text],input[type=number],select{background:var(--bg);border:1px solid var(--border);color:var(--text);padding:7px 10px;border-radius:var(--radius);font-family:inherit;font-size:.88rem;outline:none}
+input[type=text]:focus,input[type=number]:focus,select:focus{border-color:var(--accent)}
+input[type=range]{accent-color:var(--accent);width:100%;height:4px;border:none;background:none;padding:0}
+
+/* ── Settings editor ── */
+.settings-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:16px}
+.setting-item{display:flex;flex-direction:column;gap:6px}
+.setting-item .s-label{display:flex;justify-content:space-between;align-items:baseline;font-size:.8rem;color:var(--dim)}
+.setting-item .s-val{color:var(--accent);font-weight:600;min-width:28px;text-align:right}
+
+/* ── Tags / chips ── */
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.chip{background:var(--surface2);border-radius:20px;padding:3px 10px 3px 12px;font-size:.78rem;font-family:monospace;display:flex;align-items:center;gap:6px}
+.chip button{background:none;border:none;color:var(--dim);cursor:pointer;font-size:1rem;line-height:1;padding:0}
+.chip button:hover{color:var(--err)}
+.chip-plain{background:var(--surface2);border-radius:20px;padding:3px 12px;font-size:.78rem;font-family:monospace}
+
+/* ── Table ── */
+table{width:100%;border-collapse:collapse;font-size:.85rem}
+th{text-align:left;padding:8px 10px;color:var(--dim);border-bottom:1px solid var(--border);font-weight:500}
+td{padding:8px 10px;border-bottom:1px solid var(--border);vertical-align:middle}
+tr:last-child td{border:none}
+
+/* ── Result cards ── */
+.results-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:8px;margin-top:14px}
+.result-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:12px}
+.result-card .r-ip{font-size:.78rem;color:var(--dim);font-family:monospace;margin-bottom:5px}
+.result-card .r-status{font-weight:600;font-size:.9rem}
+
+/* ── Log ── */
+.log-box{background:#0d1117;border:1px solid var(--border);border-radius:var(--radius);padding:10px 12px;height:280px;overflow-y:auto;font-family:monospace;font-size:.8rem;color:#ccc;white-space:pre-wrap}
+.log-ok{color:var(--ok)}.log-err{color:var(--err)}.log-warn{color:var(--warn)}
+
+/* ── Badge ── */
+.badge{display:inline-block;padding:2px 10px;border-radius:20px;font-size:.72rem;font-weight:700;letter-spacing:.05em}
+.badge-on{background:#14532d;color:var(--ok)}.badge-off{background:#450a0a;color:var(--err)}
+
+/* ── Modal ── */
+.modal-bg{display:none;position:fixed;inset:0;background:rgba(0,0,0,.65);z-index:100;align-items:center;justify-content:center}
+.modal-bg.open{display:flex}
+.modal{background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:24px;width:min(580px,94vw);max-height:92vh;overflow-y:auto}
+.modal h2{font-size:1rem;font-weight:600;margin-bottom:18px}
+.modal-footer{display:flex;justify-content:flex-end;gap:8px;margin-top:20px;padding-top:14px;border-top:1px solid var(--border)}
+
+/* ── Misc ── */
+.empty{text-align:center;padding:48px;color:var(--dim);font-size:.9rem}
+.ok{color:var(--ok)}.err{color:var(--err)}.warn{color:var(--warn)}
+.mono{font-family:monospace}
+hr{border:none;border-top:1px solid var(--border);margin:16px 0}
+</style>
+</head>
+<body>
+
+<header>
+  <h1>PhSig</h1>
+  <p>Philips Signage Monitor Control via SICP</p>
+</header>
+
+<nav id="nav">
+  <button class="active" data-tab="groups">Groups</button>
+  <button data-tab="presets">Presets</button>
+  <button data-tab="apply">Apply</button>
+  <button data-tab="read">Read</button>
+  <button data-tab="mirror">Mirror Mode</button>
+</nav>
+
+<main>
+
+<!-- ═══════════════════════════════ GROUPS ═══════════════════════════════════ -->
+<div id="tab-groups" class="tab active">
+  <div class="section-header">
+    <h2>Monitor Groups</h2>
+    <button class="btn btn-primary" onclick="openGroupModal()">+ New Group</button>
+  </div>
+  <div id="groups-list"></div>
+</div>
+
+<!-- ═══════════════════════════════ PRESETS ══════════════════════════════════ -->
+<div id="tab-presets" class="tab">
+  <div class="section-header">
+    <h2>Setting Presets</h2>
+    <div style="display:flex;gap:8px">
+      <button class="btn btn-secondary" onclick="openCaptureModal()">Capture from Monitor…</button>
+      <button class="btn btn-primary" onclick="openPresetModal()">+ New Preset</button>
+    </div>
+  </div>
+  <div id="presets-list"></div>
+</div>
+
+<!-- ════════════════════════════════ APPLY ═══════════════════════════════════ -->
+<div id="tab-apply" class="tab">
+  <div class="card">
+    <h3 style="margin-bottom:16px">Apply Preset to Group</h3>
+    <div class="form-row">
+      <div class="form-group">
+        <label>Preset</label>
+        <select id="apply-preset" style="min-width:200px"></select>
+      </div>
+      <div class="form-group">
+        <label>Target Group</label>
+        <select id="apply-group" style="min-width:200px"></select>
+      </div>
+      <button class="btn btn-primary" onclick="doApply()">Apply Now</button>
+    </div>
+  </div>
+  <div id="apply-results"></div>
+</div>
+
+<!-- ════════════════════════════════ READ ════════════════════════════════════ -->
+<div id="tab-read" class="tab">
+  <div class="card">
+    <h3 style="margin-bottom:16px">Read Settings from Monitor</h3>
+    <div class="form-row">
+      <div class="form-group">
+        <label>Monitor IP</label>
+        <input id="read-ip" type="text" placeholder="192.168.1.100" style="width:180px"
+               onkeydown="if(event.key==='Enter')doRead()">
+      </div>
+      <button class="btn btn-primary" id="read-btn" onclick="doRead()">Read</button>
+    </div>
+    <div id="read-results"></div>
+  </div>
+</div>
+
+<!-- ══════════════════════════════ MIRROR ════════════════════════════════════ -->
+<div id="tab-mirror" class="tab">
+  <div class="card">
+    <div class="card-header">
+      <h3>Mirror Mode</h3>
+      <span id="mirror-badge" class="badge badge-off">STOPPED</span>
+    </div>
+    <p style="color:var(--dim);margin-bottom:16px">
+      Continuously reads every image-quality setting from a source monitor and
+      replicates the values to all monitors in a group.
+    </p>
+    <div class="form-row">
+      <div class="form-group">
+        <label>Source Monitor IP</label>
+        <input id="mirror-src" type="text" placeholder="192.168.1.100" style="width:180px">
+      </div>
+      <div class="form-group">
+        <label>Target Group</label>
+        <select id="mirror-group" style="min-width:200px"></select>
+      </div>
+      <div class="form-group">
+        <label>Interval (s)</label>
+        <input id="mirror-interval" type="number" value="5" min="1" max="300" style="width:72px">
+      </div>
+    </div>
+    <div style="display:flex;gap:8px">
+      <button class="btn btn-success" id="btn-start" onclick="mirrorStart()">Start</button>
+      <button class="btn btn-danger"  id="btn-stop"  onclick="mirrorStop()" disabled>Stop</button>
+    </div>
+  </div>
+  <div class="card">
+    <div class="card-header">
+      <h3>Live Log</h3>
+      <button class="btn btn-sm btn-secondary" onclick="document.getElementById('mirror-log').innerHTML=''">Clear</button>
+    </div>
+    <div class="log-box" id="mirror-log"></div>
+  </div>
+</div>
+
+</main>
+
+<!-- ═══════════════════════════ GROUP MODAL ══════════════════════════════════ -->
+<div class="modal-bg" id="modal-group">
+  <div class="modal">
+    <h2 id="modal-group-title">New Group</h2>
+    <div class="form-group" style="margin-bottom:12px">
+      <label>Group Name</label>
+      <input id="gm-name" type="text" placeholder="e.g. Floor 3 East">
+    </div>
+    <div class="form-group">
+      <label>Monitor IP Addresses</label>
+      <div class="form-row" style="margin-bottom:6px">
+        <input id="gm-ip" type="text" placeholder="192.168.1.100  or  .100-110" style="width:240px"
+               onkeydown="if(event.key==='Enter')addIp()">
+        <button class="btn btn-secondary btn-sm" onclick="addIp()">Add</button>
+      </div>
+      <div class="chips" id="gm-chips"></div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-secondary" onclick="closeModal('modal-group')">Cancel</button>
+      <button class="btn btn-primary" onclick="saveGroup()">Save</button>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════════════════ PRESET MODAL ══════════════════════════════════ -->
+<div class="modal-bg" id="modal-preset">
+  <div class="modal">
+    <h2 id="modal-preset-title">New Preset</h2>
+    <div class="form-group" style="margin-bottom:16px">
+      <label>Preset Name</label>
+      <input id="pm-name" type="text" placeholder="e.g. Conference Room">
+    </div>
+    <div class="settings-grid" id="pm-settings"></div>
+    <div class="modal-footer">
+      <button class="btn btn-secondary" onclick="closeModal('modal-preset')">Cancel</button>
+      <button class="btn btn-primary" onclick="savePreset()">Save</button>
+    </div>
+  </div>
+</div>
+
+<!-- ═════════════════════════ CAPTURE MODAL ══════════════════════════════════ -->
+<div class="modal-bg" id="modal-capture">
+  <div class="modal">
+    <h2>Capture Settings from Monitor</h2>
+    <div class="form-row">
+      <div class="form-group">
+        <label>Monitor IP</label>
+        <input id="cap-ip" type="text" placeholder="192.168.1.100" style="width:180px"
+               onkeydown="if(event.key==='Enter')captureRead()">
+      </div>
+      <button class="btn btn-primary" onclick="captureRead()">Read</button>
+    </div>
+    <div id="cap-values"></div>
+    <div id="cap-save-area" style="display:none;margin-top:14px">
+      <hr>
+      <div class="form-group" style="margin-top:14px">
+        <label>Save as Preset — Name</label>
+        <input id="cap-name" type="text" placeholder="Preset name">
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-secondary" onclick="closeModal('modal-capture')">Cancel</button>
+      <button class="btn btn-success" id="cap-save-btn" style="display:none" onclick="captureToPreset()">Save Preset</button>
+    </div>
+  </div>
+</div>
+
+<script>
+'use strict';
+
+// ── State ─────────────────────────────────────────────────────────────────────
+let groups = [], presets = [], schema = {};
+let editGroupId = null, editPresetId = null, chipIps = [];
+let capturedValues = null, lastReadValues = null;
+let mirrorSSE = null;
+
+// ── Bootstrap ─────────────────────────────────────────────────────────────────
+(async () => {
+  schema = await api('/api/settings-schema');
+  await Promise.all([refreshGroups(), refreshPresets()]);
+  checkMirrorStatus();
+})();
+
+// ── Navigation ────────────────────────────────────────────────────────────────
+document.getElementById('nav').addEventListener('click', e => {
+  const btn = e.target.closest('button[data-tab]');
+  if (!btn) return;
+  const tab = btn.dataset.tab;
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  document.querySelectorAll('#nav button').forEach(b => b.classList.remove('active'));
+  document.getElementById('tab-' + tab).classList.add('active');
+  btn.classList.add('active');
+  if (tab === 'apply') populateApplySelects();
+  if (tab === 'mirror') populateMirrorSelect();
+});
+
+// ── API helper ────────────────────────────────────────────────────────────────
+async function api(url, opts = {}) {
+  const r = await fetch(url, {
+    headers: opts.body ? {'Content-Type': 'application/json'} : {},
+    ...opts,
+    body: opts.body ? JSON.stringify(opts.body) : undefined,
+  });
+  if (r.status === 204) return null;
+  return r.json();
+}
+
+// ═════════════════════════════════ GROUPS ═════════════════════════════════════
+
+async function refreshGroups() {
+  groups = await api('/api/groups');
+  renderGroups();
+}
+
+function renderGroups() {
+  const el = document.getElementById('groups-list');
+  if (!groups.length) { el.innerHTML = '<div class="empty">No groups yet — create one to get started.</div>'; return; }
+  el.innerHTML = groups.map(g => `
+    <div class="card">
+      <div class="card-header">
+        <h3>${x(g.name)} <span style="color:var(--dim);font-weight:400;font-size:.82rem">
+          ${g.ips.length} monitor${g.ips.length !== 1 ? 's' : ''}</span></h3>
+        <div style="display:flex;gap:6px">
+          <button class="btn btn-sm btn-secondary" onclick="openGroupModal('${g.id}')">Edit</button>
+          <button class="btn btn-sm btn-danger" onclick="deleteGroup('${g.id}')">Delete</button>
+        </div>
+      </div>
+      <div class="chips">${g.ips.map(ip => `<span class="chip-plain">${x(ip)}</span>`).join('')}</div>
+    </div>`).join('');
+}
+
+function openGroupModal(id = null) {
+  editGroupId = id; chipIps = [];
+  document.getElementById('modal-group-title').textContent = id ? 'Edit Group' : 'New Group';
+  document.getElementById('gm-name').value = '';
+  document.getElementById('gm-chips').innerHTML = '';
+  if (id) {
+    const g = groups.find(g => g.id === id);
+    document.getElementById('gm-name').value = g.name;
+    chipIps = [...g.ips];
+    renderChips();
+  }
+  openModal('modal-group');
+  setTimeout(() => document.getElementById('gm-name').focus(), 60);
+}
+
+function expandIpRange(raw) {
+  // Single IP
+  if (/^\d+\.\d+\.\d+\.\d+$/.test(raw)) return [raw];
+
+  // 192.168.1.100-110  (short range, last octet only)
+  const short = raw.match(/^(\d+\.\d+\.\d+\.)(\d+)-(\d+)$/);
+  if (short) {
+    const [, base, a, b] = short;
+    const lo = parseInt(a, 10), hi = parseInt(b, 10);
+    if (lo > hi || hi > 255) return null;
+    return Array.from({length: hi - lo + 1}, (_, i) => base + (lo + i));
+  }
+
+  // 192.168.1.100-192.168.1.110  (full range, must share first 3 octets)
+  const full = raw.match(/^(\d+\.\d+\.\d+)\.(\d+)-\1\.(\d+)$/);
+  if (full) {
+    const [, base, a, b] = full;
+    const lo = parseInt(a, 10), hi = parseInt(b, 10);
+    if (lo > hi || hi > 255) return null;
+    return Array.from({length: hi - lo + 1}, (_, i) => base + '.' + (lo + i));
+  }
+
+  return null; // unrecognised format
+}
+
+function addIp() {
+  const inp = document.getElementById('gm-ip');
+  const raw = inp.value.trim();
+  if (!raw) return;
+
+  const expanded = expandIpRange(raw);
+  if (!expanded) { alert(`"${raw}" is not a valid IP or range.\nExamples: 192.168.1.5   192.168.1.10-20`); return; }
+
+  let added = 0;
+  expanded.forEach(ip => { if (!chipIps.includes(ip)) { chipIps.push(ip); added++; } });
+  if (added) renderChips();
+  inp.value = ''; inp.focus();
+}
+
+function removeIp(ip) { chipIps = chipIps.filter(i => i !== ip); renderChips(); }
+
+function renderChips() {
+  document.getElementById('gm-chips').innerHTML = chipIps.map(ip =>
+    `<span class="chip">${x(ip)}<button onclick="removeIp('${x(ip)}')" title="Remove">&times;</button></span>`
+  ).join('');
+}
+
+async function saveGroup() {
+  const name = document.getElementById('gm-name').value.trim();
+  if (!name) { alert('Group name is required.'); return; }
+  const body = { name, ips: chipIps };
+  if (editGroupId) await api(`/api/groups/${editGroupId}`, { method: 'PUT', body });
+  else             await api('/api/groups',                { method: 'POST', body });
+  closeModal('modal-group');
+  await refreshGroups();
+}
+
+async function deleteGroup(id) {
+  if (!confirm('Delete this group?')) return;
+  await api(`/api/groups/${id}`, { method: 'DELETE' });
+  await refreshGroups();
+}
+
+// ═════════════════════════════════ PRESETS ════════════════════════════════════
+
+async function refreshPresets() {
+  presets = await api('/api/presets');
+  renderPresets();
+}
+
+function renderPresets() {
+  const el = document.getElementById('presets-list');
+  if (!presets.length) { el.innerHTML = '<div class="empty">No presets yet.</div>'; return; }
+  el.innerHTML = presets.map(p => `
+    <div class="card">
+      <div class="card-header">
+        <div>
+          <h3>${x(p.name)}</h3>
+          <span style="color:var(--dim);font-size:.78rem">Created ${p.created}</span>
+        </div>
+        <div style="display:flex;gap:6px">
+          <button class="btn btn-sm btn-secondary" onclick="openPresetModal('${p.id}')">Edit</button>
+          <button class="btn btn-sm btn-danger" onclick="deletePreset('${p.id}')">Delete</button>
+        </div>
+      </div>
+      <div class="settings-grid" style="margin-top:10px">
+        ${Object.entries(schema).map(([k, s]) => {
+          const v = p.settings[k];
+          if (v === undefined) return '';
+          const disp = s.type === 'select' ? (s.options[v] ?? v) : v;
+          return `<div style="font-size:.8rem"><span style="color:var(--dim)">${s.label}:</span>
+                  <span style="color:var(--accent);margin-left:4px">${disp}</span></div>`;
+        }).join('')}
+      </div>
+    </div>`).join('');
+}
+
+function openPresetModal(id = null) {
+  editPresetId = id;
+  document.getElementById('modal-preset-title').textContent = id ? 'Edit Preset' : 'New Preset';
+  let existing = {};
+  if (id) {
+    const p = presets.find(p => p.id === id);
+    document.getElementById('pm-name').value = p.name;
+    existing = p.settings;
+  } else {
+    document.getElementById('pm-name').value = '';
+  }
+  document.getElementById('pm-settings').innerHTML = buildSettingsEditor(existing);
+  openModal('modal-preset');
+  setTimeout(() => document.getElementById('pm-name').focus(), 60);
+}
+
+function buildSettingsEditor(vals = {}) {
+  return Object.entries(schema).map(([key, s]) => {
+    const v = vals[key] ?? Math.round((s.min + s.max) / 2);
+    if (s.type === 'range') {
+      return `<div class="setting-item">
+        <span class="s-label">${s.label}<span class="s-val" id="dv-${key}">${v}</span></span>
+        <input type="range" min="${s.min}" max="${s.max}" value="${v}" id="si-${key}"
+               oninput="document.getElementById('dv-${key}').textContent=this.value">
+      </div>`;
+    }
+    const opts = s.options.map((o, i) => `<option value="${i}"${i === v ? ' selected' : ''}>${o}</option>`).join('');
+    return `<div class="setting-item">
+      <span class="s-label">${s.label}</span>
+      <select id="si-${key}">${opts}</select>
+    </div>`;
+  }).join('');
+}
+
+function collectSettings() {
+  const out = {};
+  for (const key of Object.keys(schema)) {
+    const el = document.getElementById('si-' + key);
+    if (el) out[key] = parseInt(el.value, 10);
+  }
+  return out;
+}
+
+async function savePreset() {
+  const name = document.getElementById('pm-name').value.trim();
+  if (!name) { alert('Preset name is required.'); return; }
+  const body = { name, settings: collectSettings() };
+  if (editPresetId) await api(`/api/presets/${editPresetId}`, { method: 'PUT', body });
+  else              await api('/api/presets',                 { method: 'POST', body });
+  closeModal('modal-preset');
+  await refreshPresets();
+}
+
+async function deletePreset(id) {
+  if (!confirm('Delete this preset?')) return;
+  await api(`/api/presets/${id}`, { method: 'DELETE' });
+  await refreshPresets();
+}
+
+// ═════════════════════════════════ CAPTURE ════════════════════════════════════
+
+function openCaptureModal() {
+  capturedValues = null;
+  document.getElementById('cap-ip').value = '';
+  document.getElementById('cap-values').innerHTML = '';
+  document.getElementById('cap-save-area').style.display = 'none';
+  document.getElementById('cap-save-btn').style.display = 'none';
+  document.getElementById('cap-name').value = '';
+  openModal('modal-capture');
+  setTimeout(() => document.getElementById('cap-ip').focus(), 60);
+}
+
+async function captureRead() {
+  const ip = document.getElementById('cap-ip').value.trim();
+  if (!ip) { alert('Enter an IP address.'); return; }
+  document.getElementById('cap-values').innerHTML = '<span style="color:var(--dim)">Reading…</span>';
+  const data = await api('/api/read', { method: 'POST', body: { ip } });
+  if (data.error) {
+    document.getElementById('cap-values').innerHTML = `<span class="err">Error: ${x(data.error)}</span>`;
+    return;
+  }
+  capturedValues = data.values;
+  document.getElementById('cap-values').innerHTML = valuesTable(data.values);
+  document.getElementById('cap-save-area').style.display = '';
+  document.getElementById('cap-save-btn').style.display = '';
+}
+
+async function captureToPreset() {
+  const name = document.getElementById('cap-name').value.trim();
+  if (!name) { alert('Enter a preset name.'); return; }
+  await api('/api/presets', { method: 'POST', body: { name, settings: capturedValues } });
+  closeModal('modal-capture');
+  await refreshPresets();
+}
+
+// ═════════════════════════════════ APPLY ══════════════════════════════════════
+
+function populateApplySelects() {
+  document.getElementById('apply-preset').innerHTML = presets.length
+    ? presets.map(p => `<option value="${p.id}">${x(p.name)}</option>`).join('')
+    : '<option disabled>No presets</option>';
+  document.getElementById('apply-group').innerHTML = groups.length
+    ? groups.map(g => `<option value="${g.id}">${x(g.name)}</option>`).join('')
+    : '<option disabled>No groups</option>';
+}
+
+async function doApply() {
+  const preset_id = document.getElementById('apply-preset').value;
+  const group_id  = document.getElementById('apply-group').value;
+  if (!preset_id || !group_id) { alert('Select a preset and a group.'); return; }
+  document.getElementById('apply-results').innerHTML = '<p style="color:var(--dim);margin-top:10px">Applying…</p>';
+  const data = await api('/api/apply', { method: 'POST', body: { preset_id, group_id } });
+  if (data.error) { document.getElementById('apply-results').innerHTML = `<p class="err" style="margin-top:10px">${x(data.error)}</p>`; return; }
+  const html = Object.entries(data).map(([ip, res]) => {
+    const cls = res.status === 'ok' ? 'ok' : res.status === 'partial' ? 'warn' : 'err';
+    const label = res.status === 'ok' ? 'Applied OK' : res.status === 'partial' ? 'Partial' : x(res.error || 'Error');
+    return `<div class="result-card"><div class="r-ip">${x(ip)}</div><div class="r-status ${cls}">${label}</div></div>`;
+  }).join('');
+  document.getElementById('apply-results').innerHTML = `<div class="results-grid">${html}</div>`;
+}
+
+// ═════════════════════════════════ READ ═══════════════════════════════════════
+
+async function doRead() {
+  const ip = document.getElementById('read-ip').value.trim();
+  if (!ip) { alert('Enter an IP address.'); return; }
+  document.getElementById('read-btn').disabled = true;
+  document.getElementById('read-results').innerHTML = '<p style="color:var(--dim)">Reading…</p>';
+  const data = await api('/api/read', { method: 'POST', body: { ip } });
+  document.getElementById('read-btn').disabled = false;
+  if (data.error) {
+    document.getElementById('read-results').innerHTML = `<p class="err">${x(data.error)}</p>`;
+    return;
+  }
+  lastReadValues = data.values;
+  document.getElementById('read-results').innerHTML =
+    valuesTable(data.values) +
+    `<button class="btn btn-primary btn-sm" style="margin-top:12px" onclick="saveReadAsPreset()">Save as Preset…</button>`;
+}
+
+async function saveReadAsPreset() {
+  if (!lastReadValues) return;
+  const name = prompt('Preset name:');
+  if (!name) return;
+  await api('/api/presets', { method: 'POST', body: { name, settings: lastReadValues } });
+  await refreshPresets();
+  alert('Preset saved.');
+}
+
+function valuesTable(values) {
+  const errs = values._errors || {};
+  const rows = Object.entries(schema).map(([k, s]) => {
+    if (errs[k]) return `<tr><td>${s.label}</td><td class="warn mono">${x(errs[k])}</td></tr>`;
+    const v = values[k];
+    if (v === undefined) return `<tr><td>${s.label}</td><td class="warn">—</td></tr>`;
+    const disp = s.type === 'select' ? (s.options[v] ?? v) : v;
+    return `<tr><td>${s.label}</td><td style="color:var(--accent)">${disp}</td></tr>`;
+  }).join('');
+  return `<table style="margin-top:10px"><thead><tr><th>Setting</th><th>Value</th></tr></thead><tbody>${rows}</tbody></table>`;
+}
+
+// ═════════════════════════════════ MIRROR ════════════════════════════════════
+
+function populateMirrorSelect() {
+  document.getElementById('mirror-group').innerHTML = groups.length
+    ? groups.map(g => `<option value="${g.id}">${x(g.name)}</option>`).join('')
+    : '<option disabled>No groups</option>';
+}
+
+async function checkMirrorStatus() {
+  const s = await api('/api/mirror/status');
+  setMirrorUI(s.active);
+  if (s.active) {
+    document.getElementById('mirror-src').value = s.source_ip || '';
+    document.getElementById('mirror-interval').value = s.interval;
+    startSSE();
+  }
+}
+
+function setMirrorUI(active) {
+  document.getElementById('mirror-badge').textContent = active ? 'RUNNING' : 'STOPPED';
+  document.getElementById('mirror-badge').className = 'badge ' + (active ? 'badge-on' : 'badge-off');
+  document.getElementById('btn-start').disabled = active;
+  document.getElementById('btn-stop').disabled = !active;
+  ['mirror-src','mirror-group','mirror-interval'].forEach(id => {
+    document.getElementById(id).disabled = active;
+  });
+}
+
+async function mirrorStart() {
+  const source_ip = document.getElementById('mirror-src').value.trim();
+  const group_id  = document.getElementById('mirror-group').value;
+  const interval  = parseInt(document.getElementById('mirror-interval').value, 10) || 5;
+  if (!source_ip) { alert('Enter source monitor IP.'); return; }
+  if (!group_id)  { alert('Select a target group.'); return; }
+  const r = await api('/api/mirror/start', { method: 'POST', body: { source_ip, group_id, interval } });
+  if (r && r.error) { alert(r.error); return; }
+  setMirrorUI(true);
+  startSSE();
+}
+
+async function mirrorStop() {
+  await api('/api/mirror/stop', { method: 'POST' });
+  setMirrorUI(false);
+  if (mirrorSSE) { mirrorSSE.close(); mirrorSSE = null; }
+}
+
+function startSSE() {
+  if (mirrorSSE) mirrorSSE.close();
+  mirrorSSE = new EventSource('/api/mirror/stream');
+  mirrorSSE.onmessage = e => {
+    if (e.data === '__DONE__') { mirrorSSE.close(); mirrorSSE = null; setMirrorUI(false); return; }
+    const log = document.getElementById('mirror-log');
+    const line = document.createElement('div');
+    const msg = JSON.parse(e.data);
+    line.className = msg.includes('✗') || msg.includes('ERROR') ? 'log-err'
+                   : msg.includes('~') ? 'log-warn' : 'log-ok';
+    line.textContent = msg;
+    log.appendChild(line);
+    log.scrollTop = log.scrollHeight;
+  };
+  mirrorSSE.onerror = () => { if (!_mirror?.active) { mirrorSSE.close(); mirrorSSE = null; } };
+}
+
+// ═══════════════════════════════ MODALS ══════════════════════════════════════
+
+function openModal(id)  { document.getElementById(id).classList.add('open'); }
+function closeModal(id) { document.getElementById(id).classList.remove('open'); }
+
+document.querySelectorAll('.modal-bg').forEach(bg => {
+  bg.addEventListener('click', e => { if (e.target === bg) bg.classList.remove('open'); });
+});
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape') document.querySelectorAll('.modal-bg.open').forEach(m => m.classList.remove('open'));
+});
+
+// ─── XSS-safe escape ─────────────────────────────────────────────────────────
+function x(s) {
+  return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+</script>
+</body>
+</html>
